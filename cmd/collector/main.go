@@ -75,8 +75,12 @@ func runCollector(cfg collectorConfig) error {
 		return nil
 	case sig := <-sigCh:
 		log.Printf("received signal %s, shutting down collector...", sig)
-		_, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("graceful shutdown failed: %w", err)
+		}
 		return nil
 	}
 }
