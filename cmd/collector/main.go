@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/yourname/siem-edr/internal/collector"
+	"github.com/ahmed-now/mini-soc/internal/collector"
 )
 
 type collectorConfig struct {
