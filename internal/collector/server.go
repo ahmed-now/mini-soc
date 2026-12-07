@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"time"
+	"context"
 
 	"github.com/ahmed-now/mini-soc/internal/parser"
 )
