@@ -40,7 +40,7 @@ func loadServerCertificate(certPath, keyPath string) (tls.Certificate, error) {
 	return cert, nil
 }
 
-// NewServerTLSConfig يجهز إعدادات TLS 1.3 مع تفعيل التحقق المتبادل من شهادة العميل (mTLS)
+
 func NewServerTLSConfig(certPath, keyPath, caCertPath string) (*tls.Config, error) {
 	serverCert, err := loadServerCertificate(certPath, keyPath)
 	if err != nil {
