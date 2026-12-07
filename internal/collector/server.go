@@ -12,7 +12,7 @@ import (
 	"github.com/ahmed-now/mini-soc/internal/parser"
 )
 
-const maxIngestBodyBytes = 1 << 20 // 1 MB حد أقصى لحجم السجل الواحد لحماية الخادم
+const maxIngestBodyBytes = 1 << 20 // 1 MB
 
 type Server struct {
 	addr      string
