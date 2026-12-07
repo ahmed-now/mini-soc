@@ -1,6 +1,6 @@
 package parser
 
-// BaseEvent يمثل الحقول المشتركة بين جميع أنواع الأحداث الموحّدة في النظام
+
 type BaseEvent struct {
 	EventType   string   `json:"event_type"`
 	TimestampMS int64    `json:"timestamp_ms"`
@@ -10,7 +10,7 @@ type BaseEvent struct {
 	RawData     string   `json:"raw_data"`
 }
 
-// ProcessDetails يمثل التفاصيل الخاصة بأحداث العمليات فقط
+
 type ProcessDetails struct {
 	PID         int    `json:"pid"`
 	ProcessName string `json:"process_name"`
