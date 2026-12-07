@@ -8,12 +8,12 @@ import (
 
 var sensitiveFlagRegex = regexp.MustCompile(`(?i)(--?(?:password|passwd|pwd|token|secret|api[-_]?key)\s*[=:]\s*)(\S+)`)
 
-// CleanString يزيل المسافات الزائدة في بداية ونهاية النص
+
 func CleanString(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// NormalizeTimestampMS يحوّل أي وقت RFC3339 إلى Milliseconds بصيغة UTC مع قيمة احتياطية عند الفشل
+
 func NormalizeTimestampMS(rawTS string, fallback time.Time) int64 {
 	cleaned := CleanString(rawTS)
 	if cleaned == "" {
