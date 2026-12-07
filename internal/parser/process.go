@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// RawProcessLog يمثل السجل الخام القادم من الـ Agent/Collector لأحداث العمليات
+
 type RawProcessLog struct {
 	Timestamp   string `json:"timestamp"`
 	Hostname    string `json:"hostname"`
@@ -19,7 +19,7 @@ type RawProcessLog struct {
 	ParentPID   int    `json:"parent_pid"`
 }
 
-// NormalizedProcessEvent يجمع الحقول المشتركة مع تفاصيل العملية
+
 type NormalizedProcessEvent struct {
 	BaseEvent
 	Process ProcessDetails `json:"process"`
@@ -48,7 +48,7 @@ func decodeAndValidateProcessLog(rawBytes []byte) (*RawProcessLog, error) {
 	return &raw, nil
 }
 
-// ParseProcessLog يحوّل سجل العملية الخام إلى حدث موحد جاهز للتحليل والتخزين
+
 func ParseProcessLog(rawBytes []byte, receivedAt time.Time) (*NormalizedProcessEvent, error) {
 	raw, err := decodeAndValidateProcessLog(rawBytes)
 	if err != nil {
