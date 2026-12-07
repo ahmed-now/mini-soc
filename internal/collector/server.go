@@ -98,3 +98,10 @@ func (s *Server) handleIngestProcess(w http.ResponseWriter, r *http.Request) {
 func (s *Server) Start() error {
 	return s.httpSrv.ListenAndServeTLS("", "")
 }
+
+func (s *Server) Shutdown(ctx context.Context) error {
+	if s.httpSrv == nil {
+		return nil
+	}
+	return s.httpSrv.Shutdown(ctx)
+}
