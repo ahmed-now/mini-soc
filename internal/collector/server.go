@@ -68,14 +68,22 @@ func (s *Server) handleIngestProcess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clientID := extractClientID(r)
-
-	limitedReader := io.LimitReader(r.Body, maxIngestBodyBytes)
-	rawBytes, err := io.ReadAll(limitedReader)
+	if r.Body == nil {
+		http.Error(w, "empty request body", http.StatusBadRequest)
+		return
+	}
 	defer r.Body.Close()
 
+	clientID := extractClientID(r)
+
+	limitedReader := io.LimitReader(r.Body, maxIngestBodyBytes+1)
+	rawBytes, err := io.ReadAll(limitedReader)
 	if err != nil {
 		http.Error(w, "failed to read request body", http.StatusBadRequest)
+		return
+	}
+	if int64(len(rawBytes)) > maxIngestBodyBytes {
+		http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
 		return
 	}
 
