@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 	"context"
+	"strings"
 
 	"github.com/ahmed-now/mini-soc/internal/parser"
 )
@@ -90,10 +91,16 @@ func (s *Server) handleIngestProcess(w http.ResponseWriter, r *http.Request) {
 
 	event, err := parser.ParseProcessLog(rawBytes, time.Now().UTC())
 	if err != nil {
-		http.Error(w, fmt.Sprintf("invalid process log: %v", err), http.StatusBadRequest)
+	log.Printf("collector rejected invalid process log from client=%q: %v", clientID, err)
+	http.Error(w, fmt.Sprintf("invalid process log: %v", err), http.StatusBadRequest)
 		return
 	}
 
+	if clientID != "" && !strings.EqualFold(strings.TrimSpace(clientID), strings.TrimSpace(event.Hostname)) {
+	log.Printf("collector rejected hostname mismatch: cert_cn=%q event_hostname=%q", clientID, event.Hostname)
+	http.Error(w, "client certificate identity does not match event hostname", http.StatusForbidden)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{
