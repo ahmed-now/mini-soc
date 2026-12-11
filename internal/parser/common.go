@@ -1,59 +1,56 @@
+
 package parser
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
+	"unicode"
 )
 
-var (
-
-	sensitiveSecretRegex = regexp.MustCompile(
-		`(?i)\b(?:--?(?:password|passwd|pwd|token|secret|api[-_]?key|auth[-_]?token|bearer|pass)\b\s*[:=]\s*|--?(?:password|passwd|pwd|token|secret|api[-_]?key)\s+|-(?:p|k)\s+)(\S+)`,
-	)
+var sensitiveRegex = regexp.MustCompile(
+	`(?i)(--?(?:password|passwd|pwd|token|secret|api[-_]?key|auth[-_]?token|bearer|pass)\s*(?:=|:|\s)\s*|-(?:p|k)\s+)(?:"[^"]*"|'[^']*'|\S+)`,
 )
 
 func CleanString(s string) string {
-	trimmed := strings.TrimSpace(s)
-	if trimmed == "" {
+	if strings.TrimSpace(s) == "" {
 		return ""
 	}
 
-	
-	redacted := sensitiveSecretRegex.ReplaceAllStringFunc(trimmed, func(match string) string {
-		
-		for i := len(match) - 1; i >= 0; i-- {
-			if match[i] == '=' || match[i] == ':' || match[i] == ' ' || match[i] == '\t' {
-				return match[:i+1] + "[REDACTED]"
-			}
-		}
-		return "[REDACTED]"
-	})
+	redacted := sensitiveRegex.ReplaceAllString(s, `${1}[REDACTED]`)
 
-	return strings.Join(strings.Fields(redacted), " ")
+	return strings.Join(strings.FieldsFunc(redacted, unicode.IsSpace), " ")
 }
-
-func NormalizeTimestampMS(rawTS string, fallback time.Time) int64 {
-	cleaned := CleanString(rawTS)
-	if cleaned == "" {
-		return fallback.UTC().UnixMilli()
-	}
-
-	parsed, err := time.Parse(time.RFC3339Nano, cleaned)
-	if err != nil {
-		parsed, err = time.Parse(time.RFC3339, cleaned)
-		if err != nil {
-			return fallback.UTC().UnixMilli()
-		}
-	}
-
-	return parsed.UTC().UnixMilli()
-}
-
 
 func SanitizeSensitiveText(text string) string {
-	cleaned := CleanString(text)
-	if cleaned == "" {
-		return ""
-	}
-	return sensitiveFlagRegex.ReplaceAllString(cleaned, `${1}[REDACTED]`)
+	return CleanString(text)
+}
+
+
+func NormalizeTimestampMS(rawTS string, fallback time.Time) int64 {
+    cleaned := strings.TrimSpace(rawTS)
+
+    if cleaned == "" {
+        return fallback.UTC().UnixMilli()
+    }
+
+    if parsed, err := time.Parse(time.RFC3339Nano, cleaned); err == nil {
+        return parsed.UTC().UnixMilli()
+    }
+
+    if value, err := strconv.ParseInt(cleaned, 10, 64); err == nil {
+        switch {
+        case value >= 1_000_000_000_000:
+            return value
+        case value >= 1_000_000_000:
+            return value * 1000
+        }
+    }
+
+    if fallback.IsZero() {
+        return 0
+    }
+
+    return fallback.UTC().UnixMilli()
 }
