@@ -3,26 +3,46 @@ package parser
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 )
 
-
 type RawProcessLog struct {
-	Timestamp   string `json:"timestamp"`
-	Hostname    string `json:"hostname"`
-	HostIP      string `json:"host_ip"`
-	UserName    string `json:"user_name"`
-	PID         int    `json:"pid"`
-	ProcessName string `json:"process_name"`
-	CommandLine string `json:"command_line"`
-	ParentName  string `json:"parent_name"`
-	ParentPID   int    `json:"parent_pid"`
+	Timestamp   string   `json:"timestamp"`
+	Hostname    string   `json:"hostname"`
+	HostIP      string   `json:"host_ip"`
+	UserName    string   `json:"user_name"`
+	UID         int      `json:"uid"`
+	PID         int      `json:"pid"`
+	PPID        int      `json:"ppid"`
+	ParentPID   int      `json:"parent_pid"`
+	ParentName  string   `json:"parent_name"`
+	StartTicks  uint64   `json:"start_ticks"`
+	ProcessName string   `json:"process_name"`
+	ProcessPath string   `json:"process_path"`
+	CommandLine string   `json:"command_line"`
+	CommandArgs []string `json:"command_args"`
 }
-
 
 type NormalizedProcessEvent struct {
 	BaseEvent
 	Process ProcessDetails `json:"process"`
+}
+
+func resolveCommandLine(raw *RawProcessLog) string {
+	if len(raw.CommandArgs) > 0 {
+		cleanedArgs := make([]string, 0, len(raw.CommandArgs))
+		for _, arg := range raw.CommandArgs {
+			cleanedArg := SanitizeSensitiveText(arg)
+			if cleanedArg != "" {
+				cleanedArgs = append(cleanedArgs, cleanedArg)
+			}
+		}
+		if len(cleanedArgs) > 0 {
+			return strings.Join(cleanedArgs, " ")
+		}
+	}
+	return SanitizeSensitiveText(raw.CommandLine)
 }
 
 func decodeAndValidateProcessLog(rawBytes []byte) (*RawProcessLog, error) {
@@ -48,7 +68,6 @@ func decodeAndValidateProcessLog(rawBytes []byte) (*RawProcessLog, error) {
 	return &raw, nil
 }
 
-
 func ParseProcessLog(rawBytes []byte, receivedAt time.Time) (*NormalizedProcessEvent, error) {
 	raw, err := decodeAndValidateProcessLog(rawBytes)
 	if err != nil {
@@ -60,6 +79,13 @@ func ParseProcessLog(rawBytes []byte, receivedAt time.Time) (*NormalizedProcessE
 		ips = []string{cleanIP}
 	}
 
+	parentPID := raw.PPID
+	if parentPID == 0 && raw.ParentPID != 0 {
+		parentPID = raw.ParentPID
+	}
+
+	sanitizedCmd := resolveCommandLine(raw)
+
 	return &NormalizedProcessEvent{
 		BaseEvent: BaseEvent{
 			EventType:   "process_activity",
@@ -67,14 +93,14 @@ func ParseProcessLog(rawBytes []byte, receivedAt time.Time) (*NormalizedProcessE
 			Hostname:    raw.Hostname,
 			HostIPs:     ips,
 			UserName:    CleanString(raw.UserName),
-			RawData:     string(rawBytes),
+			RawData: sanitizedCmd,
 		},
 		Process: ProcessDetails{
 			PID:         raw.PID,
 			ProcessName: raw.ProcessName,
-			CommandLine: SanitizeSensitiveText(raw.CommandLine),
+			CommandLine: sanitizedCmd,
 			ParentName:  CleanString(raw.ParentName),
-			ParentPID:   raw.ParentPID,
+			ParentPID:   parentPID,
 		},
 	}, nil
 }
