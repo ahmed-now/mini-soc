@@ -7,7 +7,6 @@ import (
 	"log"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -23,7 +22,6 @@ type agentConfig struct {
 	CACertFile     string
 	Hostname       string
 	PollInterval   time.Duration
-	MaxProcs       int
 	RequestTimeout time.Duration
 }
 
@@ -64,15 +62,6 @@ func loadAgentConfig() (agentConfig, error) {
 		reqTimeout = parsed
 	}
 
-	maxProcs := 256
-	if rawMax := getEnvOrDefault("AGENT_MAX_PROCS", ""); rawMax != "" {
-		parsed, err := strconv.Atoi(rawMax)
-		if err != nil || parsed <= 0 {
-			return agentConfig{}, errors.New("invalid AGENT_MAX_PROCS integer")
-		}
-		maxProcs = parsed
-	}
-
 	return agentConfig{
 		CollectorURL:   getEnvOrDefault("AGENT_COLLECTOR_URL", "https://localhost:8443"),
 		ClientCertFile: getEnvOrDefault("AGENT_TLS_CERT", "certs/agent.crt"),
@@ -80,15 +69,17 @@ func loadAgentConfig() (agentConfig, error) {
 		CACertFile:     getEnvOrDefault("AGENT_CA_CERT", "certs/ca.crt"),
 		Hostname:       hostName,
 		PollInterval:   pollInterval,
-		MaxProcs:       maxProcs,
 		RequestTimeout: reqTimeout,
 	}, nil
 }
 
-func collectAndSendOnce(cfg agentConfig, client *agent.CollectorClient) {
-	snapshots, err := collectors.CollectProcessSnapshots(cfg.Hostname, cfg.MaxProcs)
+func collectAndSendOnce(cfg agentConfig, tracker *collectors.ProcessTracker, client *agent.CollectorClient) {
+	snapshots, err := tracker.CollectDelta(cfg.Hostname)
 	if err != nil {
 		log.Printf("process collection error: %v", err)
+		return
+	}
+	if len(snapshots) == 0 {
 		return
 	}
 
@@ -103,7 +94,7 @@ func collectAndSendOnce(cfg agentConfig, client *agent.CollectorClient) {
 		sentCount++
 	}
 
-	log.Printf("process cycle complete: sent=%d failed=%d", sentCount, failedCount)
+	log.Printf("process delta cycle: new_or_changed=%d sent=%d failed=%d", len(snapshots), sentCount, failedCount)
 }
 
 func runAgent(cfg agentConfig) error {
@@ -118,12 +109,14 @@ func runAgent(cfg agentConfig) error {
 		return fmt.Errorf("failed to initialize collector client: %w", err)
 	}
 
+	tracker := collectors.NewProcessTracker()
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	log.Printf("agent started on host=%s targeting %s every %s", cfg.Hostname, cfg.CollectorURL, cfg.PollInterval)
 
-	collectAndSendOnce(cfg, client)
+	collectAndSendOnce(cfg, tracker, client)
 
 	ticker := time.NewTicker(cfg.PollInterval)
 	defer ticker.Stop()
@@ -134,7 +127,7 @@ func runAgent(cfg agentConfig) error {
 			log.Printf("shutdown signal received, stopping agent...")
 			return nil
 		case <-ticker.C:
-			collectAndSendOnce(cfg, client)
+			collectAndSendOnce(cfg, tracker, client)
 		}
 	}
 }
@@ -149,4 +142,3 @@ func main() {
 		log.Fatalf("agent stopped with error: %v", err)
 	}
 }
-
