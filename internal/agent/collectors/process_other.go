@@ -4,6 +4,12 @@ package collectors
 
 import "errors"
 
-func CollectProcessSnapshots(hostname string, maxProcs int) ([][]byte, error) {
-	return nil, errors.New("process snapshot collector is currently implemented for linux only")
+type ProcessTracker struct{}
+
+func NewProcessTracker() *ProcessTracker {
+	return &ProcessTracker{}
+}
+
+func (t *ProcessTracker) CollectDelta(hostname string) ([][]byte, error) {
+	return nil, errors.New("process delta collector is currently implemented for linux only")
 }
