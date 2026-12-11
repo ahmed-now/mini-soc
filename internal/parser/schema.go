@@ -1,6 +1,5 @@
 package parser
 
-
 type BaseEvent struct {
 	EventType   string   `json:"event_type"`
 	TimestampMS int64    `json:"timestamp_ms"`
@@ -9,7 +8,6 @@ type BaseEvent struct {
 	UserName    string   `json:"user_name,omitempty"`
 	RawData     string   `json:"raw_data"`
 }
-
 
 type ProcessDetails struct {
 	PID         int    `json:"pid"`

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/ahmed-now/mini-soc/internal/redact"
 )
 
 type RawProcessLog struct {
@@ -31,15 +33,15 @@ type NormalizedProcessEvent struct {
 
 func resolveCommandLine(raw *RawProcessLog) string {
 	if len(raw.CommandArgs) > 0 {
-		cleanedArgs := make([]string, 0, len(raw.CommandArgs))
-		for _, arg := range raw.CommandArgs {
-			cleanedArg := SanitizeSensitiveText(arg)
-			if cleanedArg != "" {
-				cleanedArgs = append(cleanedArgs, cleanedArg)
+		safeArgs := redact.Args(raw.CommandArgs)
+		kept := make([]string, 0, len(safeArgs))
+		for _, arg := range safeArgs {
+			if strings.TrimSpace(arg) != "" {
+				kept = append(kept, arg)
 			}
 		}
-		if len(cleanedArgs) > 0 {
-			return strings.Join(cleanedArgs, " ")
+		if len(kept) > 0 {
+			return strings.Join(kept, " ")
 		}
 	}
 	return SanitizeSensitiveText(raw.CommandLine)
@@ -93,7 +95,7 @@ func ParseProcessLog(rawBytes []byte, receivedAt time.Time) (*NormalizedProcessE
 			Hostname:    raw.Hostname,
 			HostIPs:     ips,
 			UserName:    CleanString(raw.UserName),
-			RawData: sanitizedCmd,
+			RawData:     sanitizedCmd,
 		},
 		Process: ProcessDetails{
 			PID:         raw.PID,

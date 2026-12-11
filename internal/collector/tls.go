@@ -1,4 +1,3 @@
-
 package collector
 
 import (
@@ -39,7 +38,6 @@ func loadServerCertificate(certPath, keyPath string) (tls.Certificate, error) {
 
 	return cert, nil
 }
-
 
 func NewServerTLSConfig(certPath, keyPath, caCertPath string) (*tls.Config, error) {
 	serverCert, err := loadServerCertificate(certPath, keyPath)

@@ -1,56 +1,52 @@
-
 package parser
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/ahmed-now/mini-soc/internal/redact"
 )
 
-var sensitiveRegex = regexp.MustCompile(
-	`(?i)(--?(?:password|passwd|pwd|token|secret|api[-_]?key|auth[-_]?token|bearer|pass)\s*(?:=|:|\s)\s*|-(?:p|k)\s+)(?:"[^"]*"|'[^']*'|\S+)`,
-)
-
+// CleanString trims and collapses whitespace. It does NOT mask secrets: use
+// SanitizeSensitiveText for command lines.
 func CleanString(s string) string {
-	if strings.TrimSpace(s) == "" {
+	return strings.Join(strings.FieldsFunc(s, unicode.IsSpace), " ")
+}
+
+// SanitizeSensitiveText masks secrets in a command line string while keeping
+// its original spacing, so the evidence is not altered.
+func SanitizeSensitiveText(text string) string {
+	if strings.TrimSpace(text) == "" {
 		return ""
 	}
-
-	redacted := sensitiveRegex.ReplaceAllString(s, `${1}[REDACTED]`)
-
-	return strings.Join(strings.FieldsFunc(redacted, unicode.IsSpace), " ")
+	return redact.CommandLine(text)
 }
-
-func SanitizeSensitiveText(text string) string {
-	return CleanString(text)
-}
-
 
 func NormalizeTimestampMS(rawTS string, fallback time.Time) int64 {
-    cleaned := strings.TrimSpace(rawTS)
+	cleaned := strings.TrimSpace(rawTS)
 
-    if cleaned == "" {
-        return fallback.UTC().UnixMilli()
-    }
+	if cleaned == "" {
+		return fallback.UTC().UnixMilli()
+	}
 
-    if parsed, err := time.Parse(time.RFC3339Nano, cleaned); err == nil {
-        return parsed.UTC().UnixMilli()
-    }
+	if parsed, err := time.Parse(time.RFC3339Nano, cleaned); err == nil {
+		return parsed.UTC().UnixMilli()
+	}
 
-    if value, err := strconv.ParseInt(cleaned, 10, 64); err == nil {
-        switch {
-        case value >= 1_000_000_000_000:
-            return value
-        case value >= 1_000_000_000:
-            return value * 1000
-        }
-    }
+	if value, err := strconv.ParseInt(cleaned, 10, 64); err == nil {
+		switch {
+		case value >= 1_000_000_000_000:
+			return value
+		case value >= 1_000_000_000:
+			return value * 1000
+		}
+	}
 
-    if fallback.IsZero() {
-        return 0
-    }
+	if fallback.IsZero() {
+		return 0
+	}
 
-    return fallback.UTC().UnixMilli()
+	return fallback.UTC().UnixMilli()
 }

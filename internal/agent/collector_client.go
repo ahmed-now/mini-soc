@@ -79,7 +79,7 @@ func NewCollectorClient(cfg ClientConfig) (*CollectorClient, error) {
 	}
 
 	transport := &http.Transport{
-		TLSClientConfig: tlsCfg,
+		TLSClientConfig:   tlsCfg,
 		ForceAttemptHTTP2: true,
 	}
 

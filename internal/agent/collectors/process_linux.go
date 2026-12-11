@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ahmed-now/mini-soc/internal/redact"
 )
 
 type ProcessSnapshot struct {
@@ -83,7 +85,7 @@ func readProcMeta(pidDir string) (ppid int, uid int, startTicks uint64) {
 		closeParen := bytes.LastIndexByte(statRaw, ')')
 		if closeParen != -1 && closeParen+2 < len(statRaw) {
 			fields := strings.Fields(string(statRaw[closeParen+2:]))
-			
+
 			if len(fields) > 1 {
 				ppid, _ = strconv.Atoi(fields[1])
 			}
@@ -187,6 +189,7 @@ func (t *ProcessTracker) collectDeltaAt(procRoot, hostname string, now time.Time
 			continue
 		}
 
+		safeArgs := redact.Args(args)
 		snap := ProcessSnapshot{
 			Timestamp:   ts,
 			Hostname:    cleanHost,
@@ -196,8 +199,8 @@ func (t *ProcessTracker) collectDeltaAt(procRoot, hostname string, now time.Time
 			StartTicks:  startTicks,
 			ProcessName: procName,
 			ProcessPath: exePath,
-			CommandLine: cmdLine,
-			CommandArgs: args,
+			CommandLine: strings.Join(safeArgs, " "),
+			CommandArgs: safeArgs,
 		}
 
 		encoded, marshalErr := json.Marshal(snap)
