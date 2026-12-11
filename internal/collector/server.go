@@ -78,13 +78,17 @@ func (s *Server) handleIngestProcess(w http.ResponseWriter, r *http.Request) {
 
 	clientID := extractClientID(r)
 
+	
 	limitedReader := io.LimitReader(r.Body, maxIngestBodyBytes+1)
 	rawBytes, err := io.ReadAll(limitedReader)
 	if err != nil {
+		log.Printf("collector failed to read request body from client=%q remote=%s: %v", clientID, r.RemoteAddr, err)
 		http.Error(w, "failed to read request body", http.StatusBadRequest)
 		return
 	}
+
 	if int64(len(rawBytes)) > maxIngestBodyBytes {
+		log.Printf("collector rejected oversized payload from client=%q remote=%s bytes=%d limit=%d", clientID, r.RemoteAddr, len(rawBytes), maxIngestBodyBytes)
 		http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
 		return
 	}
