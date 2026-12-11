@@ -3,16 +3,34 @@ package parser
 import (
 	"regexp"
 	"strings"
-	"time"
 )
 
-var sensitiveFlagRegex = regexp.MustCompile(`(?i)(--?(?:password|passwd|pwd|token|secret|api[-_]?key)\s*[=:]\s*)(\S+)`)
+var (
 
+	sensitiveSecretRegex = regexp.MustCompile(
+		`(?i)\b(?:--?(?:password|passwd|pwd|token|secret|api[-_]?key|auth[-_]?token|bearer|pass)\b\s*[:=]\s*|--?(?:password|passwd|pwd|token|secret|api[-_]?key)\s+|-(?:p|k)\s+)(\S+)`,
+	)
+)
 
 func CleanString(s string) string {
-	return strings.TrimSpace(s)
-}
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
+		return ""
+	}
 
+	
+	redacted := sensitiveSecretRegex.ReplaceAllStringFunc(trimmed, func(match string) string {
+		
+		for i := len(match) - 1; i >= 0; i-- {
+			if match[i] == '=' || match[i] == ':' || match[i] == ' ' || match[i] == '\t' {
+				return match[:i+1] + "[REDACTED]"
+			}
+		}
+		return "[REDACTED]"
+	})
+
+	return strings.Join(strings.Fields(redacted), " ")
+}
 
 func NormalizeTimestampMS(rawTS string, fallback time.Time) int64 {
 	cleaned := CleanString(rawTS)
